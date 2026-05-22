@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конференции</title>
+    <!-- Bootstrap 5 CSS + Icons (опционально) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        /* ваши дополнительные стили, если нужны */
+        .badge-level { background-color: #6c757d; color: white; }
+        .badge-inner { background-color: #0d6efd; }
+        .badge-reg { background-color: #198754; }
+        .badge-vseross { background-color: #fd7e14; }
+        .badge-int { background-color: #6f42c1; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="container py-4">
+    <h1 class="mb-4">Управление конференциями</h1>
+/* Общий фон и шрифты */
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #e9eef3 100%);
+    font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+/* Карточка-контейнер (можно обернуть таблицу) */
+.card-table {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(2px);
+    border-radius: 24px;
+    box-shadow: 0 20px 35px -10px rgba(0,0,0,0.15);
+    overflow: hidden;
+    padding: 0;
+}
+
+/* Заголовок страницы */
+h1 {
+    font-weight: 700;
+    background: linear-gradient(120deg, #1e2a5e, #2d3e7e);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    letter-spacing: -0.5px;
+}
+
+/* Таблица — более воздушная */
+.table {
+    border-collapse: separate;
+    border-spacing: 0;
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+.table thead th {
+    background: #1e2a5e;
+    color: white;
+    font-weight: 600;
+    border-bottom: none;
+    padding: 16px 12px;
+}
+
+.table tbody tr {
+    transition: all 0.2s ease;
+}
+
+.table tbody tr:hover {
+    background-color: #f8faff;
+    transform: scale(1.01);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+}
+
+/* Кнопки */
+.btn-outline-primary, .btn-outline-danger {
+    border-radius: 40px;
+    border-width: 1.5px;
+    transition: 0.2s;
+    margin: 0 3px;
+}
+
+.btn-outline-primary:hover {
+    background: #0d6efd;
+    color: white;
+    box-shadow: 0 4px 10px rgba(13,110,253,0.3);
+}
+
+.btn-outline-danger:hover {
+    background: #dc3545;
+    color: white;
+    transform: translateY(-2px);
+}
+
+    <!-- Панель фильтров и кнопка добавления -->
+    <div class="row g-3 mb-4 align-items-end no-print">
+        <div class="col-md-4">
+            <label class="form-label">Поиск</label>
+            <input type="text" id="searchInput" class="form-control" placeholder="Название / Организатор">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Уровень</label>
+            <select id="levelFilter" class="form-select">
+                <option value="all">Все</option>
+                <option value="internal">Внутриколледная</option>
+                <option value="regional">Региональная</option>
+                <option value="all-russia">Всероссийская</option>
+                <option value="international">Международная</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Статус</label>
+            <select id="statusFilter" class="form-select">
+                <option value="all">Все</option>
+                <option value="planned">Запланирована</option>
+                <option value="active">Идёт</option>
+                <option value="completed">Завершена</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" onclick="openModal()">+ Добавить</button>
+        </div>
+    </div>
+
+    <!-- Таблица -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr><th>#</th><th>Название</th><th>Даты</th><th>Уровень</th><th>Место</th><th>Статус</th><th class="no-print"></th></tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+    <div id="emptyState" class="alert alert-secondary text-center d-none">Нет данных</div>
+
+    <!-- Модальное окно для добавления/редактирования -->
+    <div class="modal fade" id="confModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Конференция</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="confForm" onsubmit="handleFormSubmit(event)">
+                    <div class="modal-body">
+                        <input type="hidden" id="editId">
+                        <div class="mb-2"><label class="form-label">Название</label><input type="text" id="title" class="form-control" required></div>
+                        <div class="row mb-2"><div class="col"><label class="form-label">Дата начала</label><input type="date" id="dateStart" class="form-control" required></div>
+                        <div class="col"><label class="form-label">Дата окончания</label><input type="date" id="dateEnd" class="form-control" required></div></div>
+                        <div class="mb-2"><label class="form-label">Уровень</label><select id="level" class="form-select"><option value="internal">Внутриколледная</option><option value="regional">Региональная</option><option value="all-russia">Всероссийская</option><option value="international">Международная</option></select></div>
+                        <div class="mb-2"><label class="form-label">Статус</label><select id="status" class="form-select"><option value="planned">Запланирована</option><option value="active">Идёт</option><option value="completed">Завершена</option></select></div>
+                        <div class="mb-2"><label class="form-label">Кол‑во участников</label><input type="number" id="participants" class="form-control" value="0"></div>
+                        <div class="mb-2"><label class="form-label">Место проведения</label><input type="text" id="location" class="form-control"></div>
+                        <div class="mb-2"><label class="form-label">Организатор</label><input type="text" id="organizer" class="form-control"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS + Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Ваш JavaScript код (тот, что в вопросе) -->
+    <script>
+        const KEY = 'skfu_conf_data';
+        let data = [], modal;
+        document.addEventListener('DOMContentLoaded', () => {
+          data = JSON.parse(localStorage.getItem(KEY) || '[]');
+          modal = new bootstrap.Modal(document.getElementById('confModal'));
+          render();
+          ['searchInput', 'levelFilter', 'statusFilter'].forEach(id =>
+            document.getElementById(id).addEventListener('input', render)  );
+        });
+        function render() {
+          const tbody = document.getElementById('tableBody'), empty = document.getElementById('emptyState');
+          const s = document.getElementById('searchInput').value.toLowerCase();
+          const lvl = document.getElementById('levelFilter').value, stat = document.getElementById('statusFilter').value;
+          const filtered = data.filter(c =>
+            (c.title.toLowerCase().includes(s) || (c.organizer || '').toLowerCase().includes(s)) &&
+            (lvl === 'all' || c.level === lvl) && (stat === 'all' || c.status === stat)  );
+          tbody.innerHTML = '';
+          empty.classList.toggle('d-none', filtered.length > 0);
+          const levels = { internal: 'Внутриколледная', regional: 'Региональная', 'all-russia': 'Всероссийская', international: 'Международная' };
+          const statuses = { planned: '<span class="badge bg-info">Запланирована</span>', active: '<span class="badge bg-warning text-dark">Идёт</span>', completed: '<span class="badge bg-success">Завершена</span>' };
+          filtered.forEach((c, i) => {
+            const badgeCls = { 'all-russia': 'badge-vseross', international: 'badge-int', regional: 'badge-reg' }[c.level] || 'badge-inner';
+            tbody.innerHTML += `<tr><td>${i+1}</td><td>${esc(c.title)}</td><td><small>${fmt(c.dateStart)}–${fmt(c.dateEnd)}</small></td>
+               <td><span class="badge badge-level ${badgeCls}">${levels[c.level]}</span></td><td><small>${esc(c.location || '—')}</small></td>
+               <td>${statuses[c.status] || '—'}</td><td class="no-print">
+              <button class="btn btn-sm btn-outline-primary" onclick="edit(${c.id})">✎</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="del(${c.id})">🗑</button></td></tr>`;  });}
+        function openModal(id = null) {
+          document.getElementById('confForm').reset();
+          document.getElementById('editId').value = '';
+          document.getElementById('modalTitle').textContent = 'Добавить конференцию';
+          if (id) {
+            const c = data.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('editId').value = c.id;
+            document.getElementById('title').value = c.title;
+            document.getElementById('dateStart').value = c.dateStart;
+            document.getElementById('dateEnd').value = c.dateEnd;
+            document.getElementById('level').value = c.level;
+            document.getElementById('status').value = c.status;
+            document.getElementById('participants').value = c.participants;
+            document.getElementById('location').value = c.location || '';
+            document.getElementById('organizer').value = c.organizer || '';
+            document.getElementById('modalTitle').textContent = 'Редактировать';}
+          modal.show();}
+        function handleFormSubmit(e) {
+          e.preventDefault();
+          const start = document.getElementById('dateStart').value, end = document.getElementById('dateEnd').value;
+          if (start > end) { alert('Ошибка дат'); return; }
+          const item = {
+            id: document.getElementById('editId').value ? +document.getElementById('editId').value : Date.now(),
+            title: document.getElementById('title').value.trim(), dateStart: start, dateEnd: end,
+            level: document.getElementById('level').value, status: document.getElementById('status').value,
+            participants: +document.getElementById('participants').value || 0,
+            location: document.getElementById('location').value.trim(), organizer: document.getElementById('organizer').value.trim() };
+          const idx = data.findIndex(c => c.id === item.id);
+          if (idx !== -1) data[idx] = item; else data.push(item);
+          localStorage.setItem(KEY, JSON.stringify(data));
+          modal.hide();
+          render();}
+        function edit(id) { openModal(id); }
+        function del(id) {
+          if (confirm('Удалить?')) {
+            data = data.filter(c => c.id !== id);
+            localStorage.setItem(KEY, JSON.stringify(data));
+            render();
+          }}
+        function fmt(d) { return new Date(d).toLocaleDateString('ru-RU'); }
+        function esc(t) { const el = document.createElement('div'); el.textContent = t; return el.innerHTML; }
+    </script>
+</body>
+</html>
